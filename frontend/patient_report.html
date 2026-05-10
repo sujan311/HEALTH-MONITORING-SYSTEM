@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Patient Report — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    @media print {
+      .sidebar, .topbar, .no-print { display:none !important; }
+      .main-content { margin-left: 0 !important; }
+      .page-content { padding: 0 !important; }
+      body { background: white; color: black; }
+    }
+    .report-header { background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(124,58,237,0.08)); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; margin-bottom: 24px; }
+    .report-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .info-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; }
+    .info-value { font-size: 14px; font-weight: 500; color: var(--text); margin-top: 2px; }
+    .avg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+    .avg-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+    .avg-val { font-family: var(--font-head); font-size: 22px; font-weight: 700; }
+    .avg-label { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  </style>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="topbar no-print">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="btn-icon" id="menu-toggle">☰</button>
+        <div class="topbar-title">Health Report</div>
+      </div>
+      <div class="topbar-actions no-print">
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">Print</button>
+        <button class="btn btn-secondary btn-sm" onclick="history.back()">Back</button>
+      </div>
+    </div>
+    <div class="page-content" id="report-content">
+      <div class="loading"><div class="spinner"></div><span>Generating report...</span></div>
+    </div>
+  </div>
+</div>
+<script src="js/script.js"></script>
+<script>
+var user = requireAuth(['patient', 'doctor', 'admin']);
+if (user) {
+  renderSidebar('report');
+  var params = new URLSearchParams(window.location.search);
+  var patientId = params.get('id') || user.id;
+
+  function vitalBox(icon, value, unit, label, status) {
+    return '<div class="vital-box">'
+      + '<div class="vital-icon">' + icon + '</div>'
+      + '<div class="vital-value" style="color:' + getStatusColor(status) + '">' + value + '</div>'
+      + '<div class="vital-unit">' + unit + '</div>'
+      + '<div class="vital-label">' + label + '</div>'
+      + (status ? '<div class="vital-status status-' + status + '">' + status + '</div>' : '')
+      + '</div>';
+  }
+
+  async function loadReport() {
+    var container = document.getElementById('report-content');
+    var data = await apiFetch('/patient/report/' + patientId);
+
+    if (!data || !data.success) {
+      container.innerHTML = '<div class="alert alert-danger">Failed to load report. ' + (data ? data.message : 'Server error.') + '</div>';
+      return;
+    }
+
+    var p            = data.patient;
+    var allData      = data.allData;
+    var alertData    = data.alertData;
+    var latestData   = data.latestData;
+    var totalRecords = data.totalRecords;
+    var last30       = allData.slice(0, 30);
+
+    var bmi       = (p.height && p.weight) ? (p.weight / Math.pow(p.height / 100, 2)).toFixed(1) : 'N/A';
+    var alertRate = totalRecords > 0 ? ((alertData.length / totalRecords) * 100).toFixed(1) : 0;
+
+    function avg(arr) {
+      return arr.length ? (arr.reduce(function(a, b) { return a + b; }, 0) / arr.length).toFixed(1) : 'N/A';
+    }
+
+    var hrVals   = last30.filter(function(d) { return d.heartRate && d.heartRate.value; }).map(function(d) { return d.heartRate.value; });
+    var sysVals  = last30.filter(function(d) { return d.bloodPressure && d.bloodPressure.systolic; }).map(function(d) { return d.bloodPressure.systolic; });
+    var diaVals  = last30.filter(function(d) { return d.bloodPressure && d.bloodPressure.diastolic; }).map(function(d) { return d.bloodPressure.diastolic; });
+    var glucVals = last30.filter(function(d) { return d.bloodGlucose && d.bloodGlucose.value; }).map(function(d) { return d.bloodGlucose.value; });
+    var spo2Vals = last30.filter(function(d) { return d.oxygenSaturation && d.oxygenSaturation.value; }).map(function(d) { return d.oxygenSaturation.value; });
+    var tempVals = last30.filter(function(d) { return d.temperature && d.temperature.value; }).map(function(d) { return d.temperature.value; });
+
+    var infoRows = [
+      ['Date of Birth',   p.dateOfBirth ? formatDate(p.dateOfBirth) : 'N/A'],
+      ['Gender',          p.gender || 'N/A'],
+      ['Blood Group',     p.bloodGroup || 'N/A'],
+      ['Height',          p.height ? p.height + ' cm' : 'N/A'],
+      ['Weight',          p.weight ? p.weight + ' kg' : 'N/A'],
+      ['BMI',             bmi],
+      ['Assigned Doctor', p.assignedDoctor ? 'Dr. ' + p.assignedDoctor.name : 'None'],
+      ['Total Readings',  totalRecords],
+      ['Alert Rate',      alertRate + '%'],
+    ];
+
+    var infoHTML = infoRows.map(function(r) {
+      return '<div><div class="info-label">' + r[0] + '</div><div class="info-value">' + r[1] + '</div></div>';
+    }).join('');
+
+    var latestHTML = '';
+    if (latestData) {
+      var vboxes = '';
+      if (latestData.heartRate && latestData.heartRate.value)           vboxes += vitalBox('❤️', latestData.heartRate.value, 'bpm', 'Heart Rate', latestData.heartRate.status);
+      if (latestData.bloodPressure && latestData.bloodPressure.systolic) vboxes += vitalBox('🩸', latestData.bloodPressure.systolic + '/' + latestData.bloodPressure.diastolic, 'mmHg', 'Blood Pressure', latestData.bloodPressure.status);
+      if (latestData.bloodGlucose && latestData.bloodGlucose.value)     vboxes += vitalBox('🍬', latestData.bloodGlucose.value, 'mg/dL', 'Glucose', latestData.bloodGlucose.status);
+      if (latestData.oxygenSaturation && latestData.oxygenSaturation.value) vboxes += vitalBox('💨', latestData.oxygenSaturation.value, '%', 'SpO2', latestData.oxygenSaturation.status);
+      if (latestData.temperature && latestData.temperature.value)       vboxes += vitalBox('🌡️', latestData.temperature.value, '°C', 'Temperature', latestData.temperature.status);
+      latestHTML = '<div class="card"><div class="card-header"><div class="card-title">🩺 Latest Readings <span style="font-size:12px;font-weight:400;color:var(--text3);">' + formatDateTime(latestData.timestamp) + '</span></div></div><div class="vitals-grid">' + vboxes + '</div></div>';
+    }
+
+    var alertRows = alertData.slice(0, 20).map(function(d) {
+      return '<tr><td>' + formatDateTime(d.timestamp) + '</td><td style="color:var(--danger)">' + d.alertDetails.join(' | ') + '</td></tr>';
+    }).join('');
+
+    var alertHistHTML = alertData.length > 0
+      ? '<div class="card"><div class="card-header"><div class="card-title">🚨 Alert History (' + alertData.length + ')</div></div><div class="table-wrapper"><table><thead><tr><th>Date</th><th>Details</th></tr></thead><tbody>' + alertRows + '</tbody></table></div></div>'
+      : '';
+
+    var medHTML = '';
+    if ((p.medicalHistory && p.medicalHistory.length) || (p.allergies && p.allergies.length) || (p.currentMedications && p.currentMedications.length)) {
+      var mc = '';
+      if (p.medicalHistory && p.medicalHistory.length)      mc += '<div><div style="font-size:12px;color:var(--text3);margin-bottom:6px;">Medical History</div>'    + p.medicalHistory.map(function(x){ return '<span class="badge badge-doctor" style="margin:2px;">' + x + '</span>'; }).join('') + '</div>';
+      if (p.allergies && p.allergies.length)                mc += '<div><div style="font-size:12px;color:var(--text3);margin-bottom:6px;">Allergies</div>'           + p.allergies.map(function(x){ return '<span class="badge badge-alert" style="margin:2px;">' + x + '</span>'; }).join('') + '</div>';
+      if (p.currentMedications && p.currentMedications.length) mc += '<div><div style="font-size:12px;color:var(--text3);margin-bottom:6px;">Current Medications</div>' + p.currentMedications.map(function(x){ return '<span class="badge badge-normal" style="margin:2px;">' + x + '</span>'; }).join('') + '</div>';
+      medHTML = '<div class="card"><div class="card-header"><div class="card-title">📋 Medical Information</div></div><div class="form-grid">' + mc + '</div></div>';
+    }
+
+    container.innerHTML =
+      '<div class="report-header">'
+        + '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">'
+          + '<div>'
+            + '<div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Health Report</div>'
+            + '<h2 style="font-family:var(--font-head);font-size:24px;font-weight:800;">' + p.name + '</h2>'
+            + '<div style="font-size:13px;color:var(--text3);">' + p.email + (p.phone ? ' • ' + p.phone : '') + '</div>'
+          + '</div>'
+          + '<div style="text-align:right;font-size:12px;color:var(--text3);">'
+            + '<div>Report Generated</div>'
+            + '<div style="color:var(--text);font-weight:500;">' + formatDateTime(new Date()) + '</div>'
+          + '</div>'
+        + '</div>'
+        + '<div class="report-grid">' + infoHTML + '</div>'
+      + '</div>'
+      + (alertData.length > 0
+          ? '<div class="alert alert-danger" style="margin-bottom:20px;">⚠️ ' + alertData.length + ' alert(s) detected. Review with your doctor.</div>'
+          : '<div class="alert alert-success" style="margin-bottom:20px;">✅ No alerts detected. All readings are normal.</div>')
+      + latestHTML
+      + '<div class="card">'
+          + '<div class="card-header"><div class="card-title">📊 30-Day Averages</div></div>'
+          + '<div class="avg-grid">'
+            + '<div class="avg-card"><div class="avg-val" style="color:var(--primary)">'  + avg(hrVals)   + '</div><div class="avg-label">❤️ Heart Rate (bpm)</div></div>'
+            + '<div class="avg-card"><div class="avg-val" style="color:var(--danger)">'   + avg(sysVals) + '/' + avg(diaVals) + '</div><div class="avg-label">🩸 Blood Pressure</div></div>'
+            + '<div class="avg-card"><div class="avg-val" style="color:var(--warning)">'  + avg(glucVals) + '</div><div class="avg-label">🍬 Glucose (mg/dL)</div></div>'
+            + '<div class="avg-card"><div class="avg-val" style="color:var(--success)">'  + avg(spo2Vals) + '</div><div class="avg-label">💨 SpO2 (%)</div></div>'
+            + '<div class="avg-card"><div class="avg-val" style="color:var(--accent2)">'  + avg(tempVals) + '</div><div class="avg-label">🌡️ Temp (°C)</div></div>'
+          + '</div>'
+        + '</div>'
+      + '<div class="charts-grid">'
+          + '<div class="card"><div class="card-header"><div class="card-title">❤️ Heart Rate History</div></div><div class="chart-container"><canvas id="rpt-hr"></canvas></div></div>'
+          + '<div class="card"><div class="card-header"><div class="card-title">🩸 Blood Pressure History</div></div><div class="chart-container"><canvas id="rpt-bp"></canvas></div></div>'
+        + '</div>'
+      + alertHistHTML
+      + medHTML
+      + '<div style="text-align:center;font-size:12px;color:var(--text3);padding:20px;border-top:1px solid var(--border);margin-top:20px;">Generated by HealthMonitor on ' + formatDateTime(new Date()) + '. Consult a doctor for medical advice.</div>';
+
+    setTimeout(function() {
+      var rev    = last30.slice().reverse();
+      var labels = rev.map(function(_, i) { return 'R' + (i + 1); });
+      createLineChart('rpt-hr', labels, [chartDataset('Heart Rate', rev.map(function(d){ return d.heartRate ? d.heartRate.value : null; }), '#00d4ff')], 'bpm');
+      createLineChart('rpt-bp', labels, [
+        chartDataset('Systolic',  rev.map(function(d){ return d.bloodPressure ? d.bloodPressure.systolic  : null; }), '#ef4444'),
+        chartDataset('Diastolic', rev.map(function(d){ return d.bloodPressure ? d.bloodPressure.diastolic : null; }), '#f97316'),
+      ], 'mmHg');
+    }, 300);
+  }
+
+  loadReport();
+}
+</script>
+</body>
+</html>

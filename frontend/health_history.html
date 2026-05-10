@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Health History — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    .filter-bar { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:20px; }
+    .filter-bar .form-group { margin:0; min-width:140px; }
+    .expand-row { cursor:pointer; }
+    .detail-row { display:none; }
+    .detail-row.open { display:table-row; }
+    .detail-cell { background:var(--bg3) !important; padding:16px !important; }
+    .vitals-inline { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; }
+    .vitals-inline span { padding:4px 10px; background:var(--card2); border-radius:6px; }
+  </style>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="btn-icon" id="menu-toggle">☰</button>
+        <div class="topbar-title">Health History</div>
+      </div>
+      <a href="add_health-data.html" class="btn btn-primary btn-sm">+ Add Reading</a>
+    </div>
+
+    <div class="page-content">
+      <!-- Stats Row -->
+      <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="stat-card primary"><span class="stat-icon">📊</span><div class="stat-value" id="s-total">--</div><div class="stat-label">Total Records</div></div>
+        <div class="stat-card success"><span class="stat-icon">✓</span><div class="stat-value" id="s-normal">--</div><div class="stat-label">Normal</div></div>
+        <div class="stat-card danger"><span class="stat-icon">⚠️</span><div class="stat-value" id="s-alerts">--</div><div class="stat-label">Alerts</div></div>
+        <div class="stat-card warning"><span class="stat-icon">📅</span><div class="stat-value" id="s-week">--</div><div class="stat-label">This Week</div></div>
+      </div>
+
+      <!-- Trend Chart -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📈 30-Day Trends</div>
+          <div style="display:flex; gap:8px;">
+            <select id="chart-metric" onchange="updateChart()" style="font-size:12px; padding:6px 10px;">
+              <option value="hr">Heart Rate</option>
+              <option value="sys">Systolic BP</option>
+              <option value="glucose">Glucose</option>
+              <option value="spo2">SpO2</option>
+              <option value="temp">Temperature</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-container" style="height:180px;"><canvas id="trend-chart"></canvas></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="card">
+        <div class="filter-bar">
+          <div class="form-group"><label>From Date</label><input type="date" id="f-start"/></div>
+          <div class="form-group"><label>To Date</label><input type="date" id="f-end"/></div>
+          <div class="form-group"><label>Status</label>
+            <select id="f-status">
+              <option value="">All</option>
+              <option value="alert">With Alerts</option>
+              <option value="normal">Normal</option>
+            </select>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="applyFilters()">Apply Filters</button>
+          <button class="btn btn-secondary btn-sm" onclick="resetFilters()">Reset</button>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Date & Time</th>
+                <th>Heart Rate</th>
+                <th>Blood Pressure</th>
+                <th>Glucose</th>
+                <th>SpO2</th>
+                <th>Temp</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr><td colspan="8"><div class="loading"><div class="spinner"></div><span>Loading records...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script>
+const user = requireAuth(['patient']);
+if (user) {
+  renderSidebar('history');
+  let allRecords = [];
+  let currentPage = 1;
+  const limit = 15;
+
+  async function loadHistory(page = 1, filters = {}) {
+    const params = new URLSearchParams({ page, limit, ...filters });
+    const data = await apiFetch(`/patient/health-history?${params}`);
+    if (!data || !data.success) return;
+
+    allRecords = data.data;
+    currentPage = data.currentPage;
+    renderTable(data.data);
+    renderPagination(data.pages, data.currentPage);
+
+    document.getElementById('s-total').textContent = data.total;
+    const alerts = data.data.filter(d => d.hasAlert).length;
+    document.getElementById('s-alerts').textContent = alerts;
+    document.getElementById('s-normal').textContent = data.data.filter(d => !d.hasAlert).length;
+    const week = data.data.filter(d => new Date(d.timestamp) > new Date(Date.now() - 7 * 86400000)).length;
+    document.getElementById('s-week').textContent = week;
+  }
+
+  async function loadTrends() {
+    const data = await apiFetch('/patient/stats?days=30');
+    if (!data) return;
+    window._statsData = data.stats;
+    updateChart();
+  }
+
+  function updateChart() {
+    const metric = document.getElementById('chart-metric').value;
+    const s = window._statsData;
+    if (!s) return;
+    const map = {
+      hr: { data: s.heartRate.values, label: 'Heart Rate (bpm)', color: '#00d4ff' },
+      sys: { data: s.systolic.values, label: 'Systolic BP (mmHg)', color: '#ef4444' },
+      glucose: { data: s.glucose.values, label: 'Glucose (mg/dL)', color: '#f59e0b' },
+      spo2: { data: s.oxygen.values, label: 'SpO2 (%)', color: '#10b981' },
+      temp: { data: s.temperature.values, label: 'Temp (°C)', color: '#a855f7' },
+    };
+    const m = map[metric];
+    const labels = m.data.map((_, i) => `Day ${i + 1}`);
+    createLineChart('trend-chart', labels, [chartDataset(m.label, m.data, m.color)]);
+  }
+
+  function renderTable(records) {
+    const tbody = document.getElementById('history-tbody');
+    if (!records.length) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📋</div><p>No records found.</p></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = records.map((d, i) => `
+      <tr class="expand-row" onclick="toggleDetail('detail-${i}')">
+        <td><strong>${formatDateTime(d.timestamp)}</strong></td>
+        <td style="color:${getStatusColor(d.heartRate?.status)}">${d.heartRate?.value ? `${d.heartRate.value} bpm` : '--'}</td>
+        <td style="color:${getStatusColor(d.bloodPressure?.status)}">${d.bloodPressure?.systolic ? `${d.bloodPressure.systolic}/${d.bloodPressure.diastolic} mmHg` : '--'}</td>
+        <td style="color:${getStatusColor(d.bloodGlucose?.status)}">${d.bloodGlucose?.value ? `${d.bloodGlucose.value} mg/dL` : '--'}</td>
+        <td style="color:${getStatusColor(d.oxygenSaturation?.status)}">${d.oxygenSaturation?.value ? `${d.oxygenSaturation.value}%` : '--'}</td>
+        <td style="color:${getStatusColor(d.temperature?.status)}">${d.temperature?.value ? `${d.temperature.value}°C` : '--'}</td>
+        <td>${d.hasAlert ? '<span class="badge badge-alert">⚠️ Alert</span>' : '<span class="badge badge-normal">✓ OK</span>'}</td>
+        <td style="color:var(--text3); font-size:18px;">▸</td>
+      </tr>
+      <tr class="detail-row" id="detail-${i}">
+        <td colspan="8" class="detail-cell">
+          <div class="vitals-inline">
+            ${d.heartRate?.status ? `<span>❤️ HR: ${d.heartRate.value} bpm <em style="color:${getStatusColor(d.heartRate.status)}">(${d.heartRate.status})</em></span>` : ''}
+            ${d.bloodPressure?.systolic ? `<span>🩸 BP: ${d.bloodPressure.systolic}/${d.bloodPressure.diastolic} mmHg <em style="color:${getStatusColor(d.bloodPressure.status)}">(${d.bloodPressure.status})</em></span>` : ''}
+            ${d.bloodGlucose?.value ? `<span>🍬 Glucose: ${d.bloodGlucose.value} mg/dL (${d.bloodGlucose.measurementType || ''})</span>` : ''}
+            ${d.oxygenSaturation?.value ? `<span>💨 SpO2: ${d.oxygenSaturation.value}%</span>` : ''}
+            ${d.temperature?.value ? `<span>🌡️ Temp: ${d.temperature.value}°C</span>` : ''}
+            ${d.respiratoryRate?.value ? `<span>💨 RR: ${d.respiratoryRate.value}/min</span>` : ''}
+            ${d.weight ? `<span>⚖️ Weight: ${d.weight}kg</span>` : ''}
+          </div>
+          ${d.symptoms?.length ? `<div style="margin-top:10px; font-size:13px; color:var(--text3);">🤒 Symptoms: ${d.symptoms.join(', ')}</div>` : ''}
+          ${d.notes ? `<div style="margin-top:8px; font-size:13px; color:var(--text2);">📝 ${d.notes}</div>` : ''}
+          ${d.hasAlert ? `<div style="margin-top:10px;" class="alert alert-danger">🚨 Alerts: ${d.alertDetails.join(', ')}</div>` : ''}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function toggleDetail(id) {
+    const el = document.getElementById(id);
+    el.classList.toggle('open');
+  }
+
+  function renderPagination(totalPages, current) {
+    const container = document.getElementById('pagination');
+    if (totalPages <= 1) { container.innerHTML = ''; return; }
+    container.innerHTML = `
+      <button class="page-btn" onclick="loadHistory(${current - 1})" ${current === 1 ? 'disabled' : ''}>‹</button>
+      ${Array.from({length: totalPages}, (_, i) => `<button class="page-btn ${i+1 === current ? 'active' : ''}" onclick="loadHistory(${i+1})">${i+1}</button>`).join('')}
+      <button class="page-btn" onclick="loadHistory(${current + 1})" ${current === totalPages ? 'disabled' : ''}>›</button>
+    `;
+  }
+
+  function applyFilters() {
+    const filters = {};
+    const start = document.getElementById('f-start').value;
+    const end = document.getElementById('f-end').value;
+    if (start) filters.startDate = start;
+    if (end) filters.endDate = end;
+    loadHistory(1, filters);
+  }
+
+  function resetFilters() {
+    document.getElementById('f-start').value = '';
+    document.getElementById('f-end').value = '';
+    document.getElementById('f-status').value = '';
+    loadHistory(1);
+  }
+
+  loadHistory();
+  loadTrends();
+}
+</script>
+</body>
+</html>

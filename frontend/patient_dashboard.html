@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Patient Dashboard — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="btn-icon" id="menu-toggle">☰</button>
+        <div>
+          <div class="topbar-title">Dashboard</div>
+          <div style="font-size:12px; color:var(--text3);" id="greeting"></div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="add_health-data.html" class="btn btn-primary btn-sm">+ Add Vitals</a>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <!-- Alerts -->
+      <div id="alert-banner" style="display:none;" class="alert alert-danger">
+        🚨 <span id="alert-text"></span>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card primary">
+          <span class="stat-icon">❤️</span>
+          <div class="stat-value" id="stat-hr">--</div>
+          <div class="stat-label">Heart Rate</div>
+          <div class="stat-sub">bpm</div>
+        </div>
+        <div class="stat-card success">
+          <span class="stat-icon">🩸</span>
+          <div class="stat-value" id="stat-bp">--</div>
+          <div class="stat-label">Blood Pressure</div>
+          <div class="stat-sub">mmHg</div>
+        </div>
+        <div class="stat-card warning">
+          <span class="stat-icon">🍬</span>
+          <div class="stat-value" id="stat-glucose">--</div>
+          <div class="stat-label">Blood Glucose</div>
+          <div class="stat-sub">mg/dL</div>
+        </div>
+        <div class="stat-card danger">
+          <span class="stat-icon">💨</span>
+          <div class="stat-value" id="stat-spo2">--</div>
+          <div class="stat-label">Oxygen Saturation</div>
+          <div class="stat-sub">%</div>
+        </div>
+        <div class="stat-card purple">
+          <span class="stat-icon">🌡️</span>
+          <div class="stat-value" id="stat-temp">--</div>
+          <div class="stat-label">Temperature</div>
+          <div class="stat-sub">°C</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">❤️ Heart Rate (7 days)</div>
+          </div>
+          <div class="chart-container"><canvas id="chart-hr"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🩸 Blood Pressure (7 days)</div>
+          </div>
+          <div class="chart-container"><canvas id="chart-bp"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🍬 Blood Glucose (7 days)</div>
+          </div>
+          <div class="chart-container"><canvas id="chart-glucose"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">💨 Oxygen Saturation (7 days)</div>
+          </div>
+          <div class="chart-container"><canvas id="chart-spo2"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Bottom row -->
+      <div style="display:grid; grid-template-columns: 1fr 340px; gap:20px;" id="bottom-row">
+        <!-- Recent Records -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📋 Recent Records</div>
+            <a href="health_history.html" class="btn btn-secondary btn-sm">View All</a>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>HR</th>
+                  <th>BP</th>
+                  <th>Glucose</th>
+                  <th>SpO2</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="recent-tbody">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Patient Info -->
+        <div class="card" style="height:fit-content;">
+          <div class="card-header"><div class="card-title">👤 My Profile</div></div>
+          <div id="patient-info" style="font-size:13px; color:var(--text2); line-height:2;">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script>
+const user = requireAuth(['patient']);
+if (user) {
+  renderSidebar('dashboard');
+  document.getElementById('greeting').textContent = `Good ${getGreeting()}, ${user.name}`;
+
+  function getGreeting() {
+    const h = new Date().getHours();
+    return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening';
+  }
+
+  async function loadDashboard() {
+    const data = await apiFetch('/patient/dashboard');
+    if (!data || !data.success) return;
+
+    const { latestData, weeklyData, user: u } = data.data;
+
+    // Vitals
+    if (latestData) {
+      document.getElementById('stat-hr').textContent = latestData.heartRate?.value ?? '--';
+      document.getElementById('stat-bp').textContent = latestData.bloodPressure?.systolic ? `${latestData.bloodPressure.systolic}/${latestData.bloodPressure.diastolic}` : '--';
+      document.getElementById('stat-glucose').textContent = latestData.bloodGlucose?.value ?? '--';
+      document.getElementById('stat-spo2').textContent = latestData.oxygenSaturation?.value ?? '--';
+      document.getElementById('stat-temp').textContent = latestData.temperature?.value ?? '--';
+
+      if (latestData.hasAlert) {
+        document.getElementById('alert-banner').style.display = 'flex';
+        document.getElementById('alert-text').textContent = `Critical readings detected: ${latestData.alertDetails.join(', ')}`;
+      }
+    }
+
+    // Charts
+    if (weeklyData.length > 0) {
+      const labels = weeklyData.map(d => formatDate(d.timestamp));
+      createLineChart('chart-hr', labels, [chartDataset('Heart Rate', weeklyData.map(d => d.heartRate?.value), '#00d4ff')], 'bpm');
+      createLineChart('chart-bp', labels, [
+        chartDataset('Systolic', weeklyData.map(d => d.bloodPressure?.systolic), '#ef4444'),
+        chartDataset('Diastolic', weeklyData.map(d => d.bloodPressure?.diastolic), '#f97316'),
+      ], 'mmHg');
+      createLineChart('chart-glucose', labels, [chartDataset('Glucose', weeklyData.map(d => d.bloodGlucose?.value), '#f59e0b')], 'mg/dL');
+      createLineChart('chart-spo2', labels, [chartDataset('SpO2', weeklyData.map(d => d.oxygenSaturation?.value), '#10b981')], '%');
+    }
+
+    // Recent table
+    const tbody = document.getElementById('recent-tbody');
+    const recent = weeklyData.slice().reverse().slice(0, 7);
+    if (recent.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📊</div><p>No records yet. <a href="add_health-data.html" style="color:var(--primary)">Add your first reading!</a></p></div></td></tr>';
+    } else {
+      tbody.innerHTML = recent.map(d => `
+        <tr>
+          <td>${formatDateTime(d.timestamp)}</td>
+          <td style="color:${getStatusColor(d.heartRate?.status)}">${d.heartRate?.value ?? '--'} bpm</td>
+          <td style="color:${getStatusColor(d.bloodPressure?.status)}">${d.bloodPressure?.systolic ? `${d.bloodPressure.systolic}/${d.bloodPressure.diastolic}` : '--'}</td>
+          <td style="color:${getStatusColor(d.bloodGlucose?.status)}">${d.bloodGlucose?.value ?? '--'} mg/dL</td>
+          <td style="color:${getStatusColor(d.oxygenSaturation?.status)}">${d.oxygenSaturation?.value ?? '--'}%</td>
+          <td>${d.hasAlert ? '<span class="badge badge-alert">⚠️ Alert</span>' : '<span class="badge badge-normal">✓ Normal</span>'}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Patient info
+    const bmi = u.height && u.weight ? (u.weight / ((u.height / 100) ** 2)).toFixed(1) : 'N/A';
+    document.getElementById('patient-info').innerHTML = `
+      <div style="margin-bottom:16px;">
+        <div style="width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:22px;font-family:var(--font-head);font-weight:700;color:#000;margin-bottom:10px;">${u.name.charAt(0)}</div>
+        <strong style="font-size:15px;color:var(--text);">${u.name}</strong><br>
+        <span style="font-size:11px; color:var(--text3);">${u.email}</span>
+      </div>
+      ${row('🩸', 'Blood Group', u.bloodGroup || 'N/A')}
+      ${row('📏', 'Height', u.height ? `${u.height} cm` : 'N/A')}
+      ${row('⚖️', 'Weight', u.weight ? `${u.weight} kg` : 'N/A')}
+      ${row('📊', 'BMI', bmi)}
+      ${row('👨‍⚕️', 'Doctor', u.assignedDoctor ? u.assignedDoctor.name : 'Not assigned')}
+      <div style="margin-top:12px;"><a href="patient_report.html" class="btn btn-secondary btn-sm" style="width:100%;">📄 View Full Report</a></div>
+    `;
+  }
+
+  function row(icon, label, value) {
+    return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);">
+      <span style="color:var(--text3);">${icon} ${label}</span>
+      <span style="color:var(--text);font-weight:500;">${value}</span>
+    </div>`;
+  }
+
+  loadDashboard();
+}
+</script>
+</body>
+</html>

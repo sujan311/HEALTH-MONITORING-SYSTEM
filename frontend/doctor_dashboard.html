@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Doctor Dashboard — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    .tabs { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:24px; }
+    .tab { padding:10px 20px; font-size:14px; font-weight:500; color:var(--text3); cursor:pointer; border-bottom:2px solid transparent; transition:all 0.2s; }
+    .tab.active { color:var(--primary); border-bottom-color:var(--primary); }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+    .patient-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      transition: border-color 0.2s;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .patient-card:hover { border-color: var(--primary); }
+    .patient-card.has-alert { border-left: 3px solid var(--danger); }
+    .p-avatar { width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg,var(--primary),var(--accent2)); display:flex;align-items:center;justify-content:center;font-size:18px;font-family:var(--font-head);font-weight:700;color:#000; }
+    .p-vitals { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+    .p-vital-chip { font-size:11px; padding:2px 8px; background:var(--bg3); border-radius:20px; color:var(--text2); }
+  </style>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="btn-icon" id="menu-toggle">☰</button>
+        <div>
+          <div class="topbar-title" id="dash-title">Doctor Dashboard</div>
+          <div style="font-size:12px; color:var(--text3);" id="dash-sub"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card primary"><span class="stat-icon">👥</span><div class="stat-value" id="s-patients">--</div><div class="stat-label">My Patients</div></div>
+        <div class="stat-card danger"><span class="stat-icon">🚨</span><div class="stat-value" id="s-critical">--</div><div class="stat-label">Critical Alerts</div></div>
+        <div class="stat-card warning"><span class="stat-icon">📊</span><div class="stat-value" id="s-records">--</div><div class="stat-label">Readings Today</div></div>
+        <div class="stat-card success" id="doctor-count-card" style="display:none;"><span class="stat-icon">👨‍⚕️</span><div class="stat-value" id="s-doctors">--</div><div class="stat-label">Total Doctors</div></div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('patients')">👥 Patients</div>
+        <div class="tab" onclick="switchTab('alerts')">🚨 Alerts</div>
+      </div>
+
+      <!-- Patients Tab -->
+      <div class="tab-content active" id="tab-patients">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+          <input type="text" id="patient-search" placeholder="🔍 Search patients..." oninput="filterPatients()" style="max-width:280px;"/>
+        </div>
+        <div id="patients-list"><div class="loading"><div class="spinner"></div><span>Loading patients...</span></div></div>
+      </div>
+
+      <!-- Alerts Tab -->
+      <div class="tab-content" id="tab-alerts">
+        <div id="alerts-list"><div class="loading"><div class="spinner"></div><span>Loading alerts...</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Patient Modal -->
+<div id="patient-modal" style="display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); overflow-y:auto;">
+  <div style="max-width:720px; margin:40px auto; padding:20px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title" id="modal-title">Patient Details</div>
+        <button class="btn-icon" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modal-content"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script>
+const user = requireAuth(['doctor', 'admin']);
+if (user) {
+  const isAdmin = user.role === 'admin';
+  renderSidebar('dashboard');
+  document.getElementById('dash-title').textContent = isAdmin ? 'Admin Dashboard' : 'Doctor Dashboard';
+  document.getElementById('dash-sub').textContent = isAdmin ? 'System-wide overview' : `Dr. ${user.name}`;
+  if (isAdmin) document.getElementById('doctor-count-card').style.display = 'block';
+
+  let allPatients = [];
+
+  async function loadDashboard() {
+    const data = await apiFetch('/doctor/dashboard');
+    if (!data) return;
+    const s = data.stats;
+    document.getElementById('s-patients').textContent = s.totalPatients;
+    document.getElementById('s-critical').textContent = s.criticalCount;
+    document.getElementById('s-records').textContent = s.recentRecords;
+    if (isAdmin && s.totalDoctors !== null) document.getElementById('s-doctors').textContent = s.totalDoctors;
+  }
+
+  async function loadPatients() {
+    const data = await apiFetch('/doctor/patients');
+    if (!data || !data.success) return;
+    allPatients = data.patients;
+    renderPatients(allPatients);
+  }
+
+  async function loadAlerts() {
+    const data = await apiFetch('/doctor/alerts');
+    if (!data || !data.success) return;
+    const container = document.getElementById('alerts-list');
+    if (!data.alerts.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div><p>No active alerts. All patients are stable.</p></div>';
+      return;
+    }
+    container.innerHTML = data.alerts.map(a => `
+      <div class="alert-item">
+        <div class="alert-dot"></div>
+        <div class="alert-body">
+          <div class="alert-patient">👤 ${a.patient?.name || 'Unknown'} ${a.patient?.phone ? `• ${a.patient.phone}` : ''}</div>
+          <div class="alert-detail">${a.alertDetails.join(' | ')}</div>
+        </div>
+        <div class="alert-time">${formatDateTime(a.timestamp)}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderPatients(patients) {
+    const container = document.getElementById('patients-list');
+    if (!patients.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><p>No patients assigned yet.</p></div>';
+      return;
+    }
+    container.innerHTML = patients.map(p => {
+      const ld = p.latestData;
+      return `
+        <div class="patient-card ${p.alertCount > 0 ? 'has-alert' : ''}" onclick="viewPatient('${p._id}', '${p.name}')">
+          <div class="p-avatar">${p.name.charAt(0)}</div>
+          <div>
+            <div style="font-weight:600; color:var(--text); font-size:14px;">${p.name}
+              ${p.alertCount > 0 ? `<span class="badge badge-alert" style="margin-left:8px;">⚠️ ${p.alertCount} alerts</span>` : ''}
+            </div>
+            <div style="font-size:12px; color:var(--text3);">${p.email} ${p.phone ? `• ${p.phone}` : ''}</div>
+            <div class="p-vitals">
+              ${ld?.heartRate?.value ? `<span class="p-vital-chip">❤️ ${ld.heartRate.value} bpm</span>` : ''}
+              ${ld?.bloodPressure?.systolic ? `<span class="p-vital-chip">🩸 ${ld.bloodPressure.systolic}/${ld.bloodPressure.diastolic}</span>` : ''}
+              ${ld?.oxygenSaturation?.value ? `<span class="p-vital-chip">💨 ${ld.oxygenSaturation.value}%</span>` : ''}
+              ${ld?.bloodGlucose?.value ? `<span class="p-vital-chip">🍬 ${ld.bloodGlucose.value} mg/dL</span>` : ''}
+              ${!ld ? `<span class="p-vital-chip" style="color:var(--text3);">No readings yet</span>` : ''}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            ${ld ? `<div style="font-size:11px; color:var(--text3);">Last: ${formatDateTime(ld.timestamp)}</div>` : ''}
+            <div style="font-size:11px; color:var(--text3); margin-top:4px;">${p.bloodGroup || ''} ${p.gender || ''}</div>
+            <a href="patient_report.html?id=${p._id}" class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="event.stopPropagation()">📄 Report</a>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function filterPatients() {
+    const q = document.getElementById('patient-search').value.toLowerCase();
+    renderPatients(allPatients.filter(p => p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)));
+  }
+
+  async function viewPatient(id, name) {
+    document.getElementById('patient-modal').style.display = 'block';
+    document.getElementById('modal-title').textContent = `👤 ${name}`;
+    document.getElementById('modal-content').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+    const data = await apiFetch(`/doctor/patient/${id}`);
+    if (!data || !data.success) return;
+    const { patient: p, healthData } = data;
+
+    const recent = healthData.slice(0, 5);
+    document.getElementById('modal-content').innerHTML = `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; margin-bottom:16px; color:var(--text2);">
+        ${[['Email', p.email],['Phone', p.phone||'N/A'],['Blood Group', p.bloodGroup||'N/A'],['Gender', p.gender||'N/A'],['Height', p.height?`${p.height}cm`:'N/A'],['Weight', p.weight?`${p.weight}kg`:'N/A'],['Doctor', p.assignedDoctor?.name||'Unassigned']].map(([k,v]) => `<div><span style="color:var(--text3)">${k}:</span> <strong style="color:var(--text)">${v}</strong></div>`).join('')}
+      </div>
+      <div style="font-family:var(--font-head); font-size:14px; font-weight:600; margin-bottom:12px; color:var(--text);">📋 Recent Readings</div>
+      ${recent.length === 0 ? '<p style="color:var(--text3); font-size:13px;">No readings recorded yet.</p>' : `
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Date</th><th>HR</th><th>BP</th><th>Glucose</th><th>SpO2</th><th>Status</th></tr></thead>
+            <tbody>
+              ${recent.map(d => `<tr>
+                <td>${formatDateTime(d.timestamp)}</td>
+                <td>${d.heartRate?.value ? `${d.heartRate.value} bpm` : '--'}</td>
+                <td>${d.bloodPressure?.systolic ? `${d.bloodPressure.systolic}/${d.bloodPressure.diastolic}` : '--'}</td>
+                <td>${d.bloodGlucose?.value ? `${d.bloodGlucose.value}` : '--'}</td>
+                <td>${d.oxygenSaturation?.value ? `${d.oxygenSaturation.value}%` : '--'}</td>
+                <td>${d.hasAlert ? '<span class="badge badge-alert">⚠️ Alert</span>' : '<span class="badge badge-normal">✓ OK</span>'}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+      <div style="margin-top:16px; display:flex; gap:8px;">
+        <a href="patient_report.html?id=${p._id}" class="btn btn-primary btn-sm">📄 Full Report</a>
+        <button onclick="closeModal()" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+    `;
+  }
+
+  function closeModal() { document.getElementById('patient-modal').style.display = 'none'; }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (tab === 'patients' && i === 0) || (tab === 'alerts' && i === 1)));
+    document.getElementById('tab-patients').classList.toggle('active', tab === 'patients');
+    document.getElementById('tab-alerts').classList.toggle('active', tab === 'alerts');
+  }
+
+  // Check hash
+  if (window.location.hash === '#alerts') switchTab('alerts');
+  if (window.location.hash === '#patients') switchTab('patients');
+
+  loadDashboard();
+  loadPatients();
+  loadAlerts();
+}
+</script>
+</body>
+</html>

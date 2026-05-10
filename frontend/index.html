@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HealthMonitor — Smart Health Tracking</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    body { overflow-x: hidden; }
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 24px;
+      background: 
+        radial-gradient(ellipse at 20% 30%, rgba(0,212,255,0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, rgba(124,58,237,0.06) 0%, transparent 50%),
+        var(--bg);
+      position: relative;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-dim);
+      border: 1px solid rgba(0,212,255,0.2);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 20px;
+      margin-bottom: 28px;
+      letter-spacing: 0.5px;
+    }
+    .hero h1 {
+      font-family: var(--font-head);
+      font-size: clamp(40px, 7vw, 72px);
+      font-weight: 800;
+      letter-spacing: -2px;
+      line-height: 1.05;
+      margin-bottom: 20px;
+      max-width: 700px;
+    }
+    .hero h1 .highlight {
+      background: linear-gradient(135deg, var(--primary), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      font-size: 18px;
+      color: var(--text2);
+      max-width: 480px;
+      margin: 0 auto 40px;
+      line-height: 1.7;
+    }
+    .hero-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .features {
+      padding: 80px 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--primary);
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-family: var(--font-head);
+      font-size: clamp(28px, 4vw, 44px);
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: -0.5px;
+      margin-bottom: 48px;
+    }
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .feature-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .feature-card:hover { border-color: var(--primary); transform: translateY(-4px); }
+    .feature-icon { font-size: 32px; margin-bottom: 16px; }
+    .feature-title { font-family: var(--font-head); font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .feature-desc { font-size: 14px; color: var(--text3); line-height: 1.6; }
+    .roles-section {
+      padding: 80px 24px;
+      background: var(--bg2);
+    }
+    .roles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .role-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      text-align: center;
+    }
+    .role-icon { font-size: 40px; margin-bottom: 16px; }
+    .role-title { font-family: var(--font-head); font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .role-perks { text-align: left; margin: 16px 0; }
+    .role-perk { font-size: 13px; color: var(--text2); padding: 4px 0; display: flex; align-items: center; gap: 8px; }
+    .role-perk::before { content: '✓'; color: var(--success); font-weight: 700; }
+    .cta {
+      padding: 100px 24px;
+      text-align: center;
+    }
+    .cta h2 { font-family: var(--font-head); font-size: clamp(28px, 4vw, 48px); font-weight: 800; letter-spacing: -0.5px; margin-bottom: 12px; }
+    .cta p { font-size: 16px; color: var(--text3); margin-bottom: 32px; }
+    .top-nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(11,15,26,0.8);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo { display: flex; align-items: center; gap: 10px; }
+    .nav-links { display: flex; align-items: center; gap: 12px; }
+    .floating-grid {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.03;
+    }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <div class="nav-logo">
+      <div class="logo-icon">❤️</div>
+      <div class="logo-text">Health<span>Monitor</span></div>
+    </div>
+    <div class="nav-links">
+      <a href="login.html" class="btn btn-secondary btn-sm">Login</a>
+      <a href="login.html?tab=register" class="btn btn-primary btn-sm">Get Started</a>
+    </div>
+  </nav>
+
+  <section class="hero" style="padding-top: 100px;">
+    <div class="hero-badge">🏥 Smart Health Monitoring Platform</div>
+    <h1>Your Health,<br><span class="highlight">Monitored 24/7</span></h1>
+    <p>Track vitals, get instant alerts, and connect with your doctor — all in one powerful platform built for modern healthcare.</p>
+    <div class="hero-btns">
+      <a href="login.html?tab=register" class="btn btn-primary btn-lg">Start Monitoring Free</a>
+      <a href="login.html" class="btn btn-secondary btn-lg">Sign In</a>
+    </div>
+  </section>
+
+  <section class="features">
+    <div class="section-label">Features</div>
+    <h2 class="section-title">Everything you need to stay healthy</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">Real-time Vitals Tracking</div>
+        <div class="feature-desc">Monitor heart rate, blood pressure, glucose, oxygen saturation, temperature, and more with instant status alerts.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🚨</div>
+        <div class="feature-title">Instant SMS Alerts</div>
+        <div class="feature-desc">Automatic alerts sent to you, your doctor, and emergency contacts when critical readings are detected.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📈</div>
+        <div class="feature-title">Trend Analysis & Charts</div>
+        <div class="feature-desc">Beautiful charts and historical data views to track your health trends over days, weeks, and months.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">👨‍⚕️</div>
+        <div class="feature-title">Doctor Dashboard</div>
+        <div class="feature-desc">Doctors get a unified view of all their patients, alerts, and health data to provide better care.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📄</div>
+        <div class="feature-title">Health Reports</div>
+        <div class="feature-desc">Comprehensive health reports with all vitals, history, and insights for patient and medical records.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔐</div>
+        <div class="feature-title">Secure & Private</div>
+        <div class="feature-desc">JWT authentication, bcrypt password hashing, and role-based access control keep your data safe.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="roles-section">
+    <div class="section-label">For Everyone</div>
+    <h2 class="section-title" style="text-align:center; margin-bottom:48px;">3 Roles, 1 Platform</h2>
+    <div class="roles-grid">
+      <div class="role-card">
+        <div class="role-icon">🧑‍💼</div>
+        <div class="role-title">Patient</div>
+        <div class="role-perks">
+          <div class="role-perk">Add health vitals daily</div>
+          <div class="role-perk">View personal health charts</div>
+          <div class="role-perk">Get critical alerts via SMS</div>
+          <div class="role-perk">Access full health history</div>
+          <div class="role-perk">Download health reports</div>
+        </div>
+        <a href="login.html?tab=register&role=patient" class="btn btn-secondary btn-sm" style="width:100%">Register as Patient</a>
+      </div>
+      <div class="role-card">
+        <div class="role-icon">👨‍⚕️</div>
+        <div class="role-title">Doctor</div>
+        <div class="role-perks">
+          <div class="role-perk">Monitor assigned patients</div>
+          <div class="role-perk">Receive critical alerts</div>
+          <div class="role-perk">Add patient health data</div>
+          <div class="role-perk">View patient reports</div>
+          <div class="role-perk">Manage patient roster</div>
+        </div>
+        <a href="login.html?tab=register&role=doctor" class="btn btn-secondary btn-sm" style="width:100%">Register as Doctor</a>
+      </div>
+      <div class="role-card">
+        <div class="role-icon">⚙️</div>
+        <div class="role-title">Admin</div>
+        <div class="role-perks">
+          <div class="role-perk">Full system access</div>
+          <div class="role-perk">Manage all users</div>
+          <div class="role-perk">Assign doctors to patients</div>
+          <div class="role-perk">View system-wide alerts</div>
+          <div class="role-perk">User activation control</div>
+        </div>
+        <a href="login.html?tab=register&role=admin" class="btn btn-secondary btn-sm" style="width:100%">Admin Access</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <h2>Start Monitoring Your Health Today</h2>
+    <p>Join thousands using HealthMonitor to stay on top of their health.</p>
+    <a href="login.html?tab=register" class="btn btn-primary btn-lg">Create Free Account →</a>
+  </section>
+
+  <script src="js/script.js"></script>
+  <script>
+    // Redirect if already logged in
+    if (getToken() && getUser()) redirectByRole(getUser().role);
+  </script>
+</body>
+</html>

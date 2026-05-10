@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .tab-btns { display: flex; background: var(--bg3); border-radius: 8px; padding: 4px; margin-bottom: 28px; }
+    .tab-btn { flex: 1; padding: 8px; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--text3); background: transparent; transition: all 0.2s; }
+    .tab-btn.active { background: var(--card2); color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .reg-grid .full { grid-column: 1/-1; }
+    .role-selector { display: flex; gap: 8px; }
+    .role-opt { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 13px; cursor: pointer; transition: all 0.2s; color: var(--text2); background: var(--bg3); }
+    .role-opt input { display: none; }
+    .role-opt.selected { border-color: var(--primary); color: var(--primary); background: var(--primary-dim); }
+    .sidebar-decor {
+      background: linear-gradient(135deg, rgba(0,212,255,0.06) 0%, rgba(124,58,237,0.06) 100%);
+      border-right: 1px solid var(--border);
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px;
+    }
+    .decor-title { font-family: var(--font-head); font-size: 28px; font-weight: 800; text-align: center; letter-spacing: -0.5px; margin-bottom: 12px; }
+    .decor-stat { text-align: center; margin: 20px 0; }
+    .decor-stat-val { font-family: var(--font-head); font-size: 40px; font-weight: 800; color: var(--primary); letter-spacing: -1px; }
+    .decor-stat-label { font-size: 13px; color: var(--text3); }
+    @media (max-width: 768px) { .sidebar-decor { display: none; } }
+  </style>
+</head>
+<body>
+  <div style="min-height:100vh; display:flex; background: radial-gradient(ellipse at top left, rgba(0,212,255,0.04), transparent 50%), var(--bg);">
+    <div class="sidebar-decor">
+      <div style="font-size:48px; margin-bottom:20px;">❤️</div>
+      <div class="decor-title">Health<span style="color:var(--primary)">Monitor</span></div>
+      <p style="font-size:14px; color:var(--text3); text-align:center; margin-top:8px; line-height:1.6;">Your complete health monitoring solution with real-time vitals tracking and alerts.</p>
+      <div style="margin-top:36px; width:100%;">
+        <div class="decor-stat"><div class="decor-stat-val">6</div><div class="decor-stat-label">Vital Parameters Tracked</div></div>
+        <div style="height:1px; background:var(--border);"></div>
+        <div class="decor-stat"><div class="decor-stat-val">24/7</div><div class="decor-stat-label">Real-time Monitoring</div></div>
+        <div style="height:1px; background:var(--border);"></div>
+        <div class="decor-stat"><div class="decor-stat-val">SMS</div><div class="decor-stat-label">Instant Critical Alerts</div></div>
+      </div>
+    </div>
+
+    <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:24px;">
+      <div class="auth-card" style="max-width:420px; width:100%;">
+        <div class="auth-logo">
+          <div class="logo-icon">❤️</div>
+          <div class="logo-text">Health<span>Monitor</span></div>
+        </div>
+
+        <div class="tab-btns">
+          <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+          <button class="tab-btn" onclick="switchTab('register')">Register</button>
+        </div>
+
+        <!-- LOGIN -->
+        <div class="tab-panel active" id="tab-login">
+          <div id="login-error" class="alert alert-danger" style="display:none;"></div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label>Email Address</label>
+            <input type="email" id="login-email" placeholder="you@example.com" />
+          </div>
+          <div class="form-group" style="margin-bottom:20px;">
+            <label>Password</label>
+            <input type="password" id="login-password" placeholder="Your password" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" id="login-btn" onclick="handleLogin()">Sign In →</button>
+          <div style="margin-top:20px; padding:14px; background:var(--bg3); border-radius:8px; font-size:12px; color:var(--text3);">
+            <strong style="color:var(--text2);">Demo accounts:</strong><br>
+            Patient: patient@demo.com / demo123<br>
+            Doctor: doctor@demo.com / demo123<br>
+            Admin: admin@demo.com / demo123
+          </div>
+        </div>
+
+        <!-- REGISTER -->
+        <div class="tab-panel" id="tab-register">
+          <div id="reg-error" class="alert alert-danger" style="display:none;"></div>
+          <div class="reg-grid">
+            <div class="form-group full">
+              <label>Role</label>
+              <div class="role-selector">
+                <label class="role-opt selected" onclick="selectRole(this, 'patient')">
+                  <input type="radio" name="role" value="patient" checked>🧑 Patient
+                </label>
+                <label class="role-opt" onclick="selectRole(this, 'doctor')">
+                  <input type="radio" name="role" value="doctor">👨‍⚕️ Doctor
+                </label>
+                <label class="role-opt" onclick="selectRole(this, 'admin')">
+                  <input type="radio" name="role" value="admin">⚙️ Admin
+                </label>
+              </div>
+            </div>
+            <div class="form-group"><label>Full Name</label><input type="text" id="reg-name" placeholder="Dr. John Doe" /></div>
+            <div class="form-group"><label>Phone</label><input type="tel" id="reg-phone" placeholder="+91 9876543210" /></div>
+            <div class="form-group full"><label>Email</label><input type="email" id="reg-email" placeholder="you@example.com" /></div>
+            <div class="form-group full"><label>Password</label><input type="password" id="reg-password" placeholder="Minimum 6 characters" /></div>
+            <div class="form-group"><label>Date of Birth</label><input type="date" id="reg-dob" /></div>
+            <div class="form-group">
+              <label>Gender</label>
+              <select id="reg-gender">
+                <option value="">Select</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Blood Group</label>
+              <select id="reg-blood">
+                <option value="">Select</option>
+                <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+                <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Height (cm)</label><input type="number" id="reg-height" placeholder="170" /></div>
+            <div class="form-group"><label>Weight (kg)</label><input type="number" id="reg-weight" placeholder="65" /></div>
+            <div id="doctor-fields" style="display:contents;">
+              <div class="form-group full"><label>Specialization</label><input type="text" id="reg-spec" placeholder="Cardiologist, General Physician..." /></div>
+              <div class="form-group full"><label>License Number</label><input type="text" id="reg-license" placeholder="MCI-123456" /></div>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%; margin-top:20px;" id="reg-btn" onclick="handleRegister()">Create Account →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    // Redirect if already logged in
+    if (getToken() && getUser()) redirectByRole(getUser().role);
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'register') switchTab('register');
+    const roleParam = params.get('role');
+    if (roleParam) {
+      document.querySelectorAll('.role-opt').forEach(el => {
+        el.classList.remove('selected');
+        if (el.querySelector('input').value === roleParam) el.classList.add('selected');
+      });
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register')));
+      document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+      document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    }
+
+    function selectRole(el, role) {
+      document.querySelectorAll('.role-opt').forEach(o => o.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    async function handleLogin() {
+      const btn = document.getElementById('login-btn');
+      const errEl = document.getElementById('login-error');
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      if (!email || !password) { errEl.textContent = 'Please fill all fields.'; errEl.style.display = 'flex'; return; }
+      btn.textContent = 'Signing in...'; btn.disabled = true;
+      const data = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      btn.textContent = 'Sign In →'; btn.disabled = false;
+      if (!data || !data.success) {
+        errEl.textContent = data?.message || 'Login failed. Check the server is running.';
+        errEl.style.display = 'flex';
+        return;
+      }
+      setAuth(data.token, data.user);
+      showToast(`Welcome back, ${data.user.name}!`, 'success');
+      setTimeout(() => redirectByRole(data.user.role), 500);
+    }
+
+    async function handleRegister() {
+      const btn = document.getElementById('reg-btn');
+      const errEl = document.getElementById('reg-error');
+      const role = document.querySelector('.role-opt.selected input').value;
+      const payload = {
+        name: document.getElementById('reg-name').value.trim(),
+        email: document.getElementById('reg-email').value.trim(),
+        password: document.getElementById('reg-password').value,
+        phone: document.getElementById('reg-phone').value.trim(),
+        role,
+        dateOfBirth: document.getElementById('reg-dob').value,
+        gender: document.getElementById('reg-gender').value,
+        bloodGroup: document.getElementById('reg-blood').value,
+        height: document.getElementById('reg-height').value || undefined,
+        weight: document.getElementById('reg-weight').value || undefined,
+        specialization: document.getElementById('reg-spec').value.trim(),
+        licenseNumber: document.getElementById('reg-license').value.trim(),
+      };
+      if (!payload.name || !payload.email || !payload.password) {
+        errEl.textContent = 'Name, email and password are required.'; errEl.style.display = 'flex'; return;
+      }
+      btn.textContent = 'Creating account...'; btn.disabled = true;
+      const data = await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+      btn.textContent = 'Create Account →'; btn.disabled = false;
+      if (!data || !data.success) { errEl.textContent = data?.message || 'Registration failed.'; errEl.style.display = 'flex'; return; }
+      setAuth(data.token, data.user);
+      showToast('Account created successfully!', 'success');
+      setTimeout(() => redirectByRole(data.user.role), 500);
+    }
+
+    // Enter key support
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (document.getElementById('tab-login').classList.contains('active')) handleLogin();
+        else handleRegister();
+      }
+    });
+  </script>
+</body>
+</html>

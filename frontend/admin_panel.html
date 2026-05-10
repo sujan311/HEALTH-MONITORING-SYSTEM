@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Panel — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .tabs { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:24px; }
+    .tab { padding:10px 20px; font-size:14px; font-weight:500; color:var(--text3); cursor:pointer; border-bottom:2px solid transparent; transition:all 0.2s; }
+    .tab.active { color:var(--primary); border-bottom-color:var(--primary); }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+    .modal-overlay { display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); overflow-y:auto; }
+    .modal-box { max-width:560px; margin:60px auto; padding:20px; }
+    .role-badge { padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; text-transform:uppercase; }
+    .role-patient { background:var(--primary-dim); color:var(--primary); }
+    .role-doctor { background:rgba(124,58,237,0.15); color:var(--accent2); }
+    .role-admin { background:var(--warning-dim); color:var(--warning); }
+    tr.inactive td { opacity: 0.5; }
+  </style>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="btn-icon" id="menu-toggle">☰</button>
+        <div class="topbar-title">Admin Panel</div>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div class="stats-grid" style="grid-template-columns: repeat(4,1fr);">
+        <div class="stat-card primary"><span class="stat-icon">👥</span><div class="stat-value" id="s-total">--</div><div class="stat-label">Total Users</div></div>
+        <div class="stat-card success"><span class="stat-icon">🧑</span><div class="stat-value" id="s-patients">--</div><div class="stat-label">Patients</div></div>
+        <div class="stat-card purple"><span class="stat-icon">👨‍⚕️</span><div class="stat-value" id="s-doctors">--</div><div class="stat-label">Doctors</div></div>
+        <div class="stat-card warning"><span class="stat-icon">⚙️</span><div class="stat-value" id="s-admins">--</div><div class="stat-label">Admins</div></div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('users')">👥 All Users</div>
+        <div class="tab" onclick="switchTab('assign')">🔗 Assign Doctors</div>
+        <div class="tab" onclick="switchTab('system')">⚙️ System</div>
+      </div>
+
+      <!-- Users Tab -->
+      <div class="tab-content active" id="tab-users">
+        <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
+          <input type="text" id="user-search" placeholder="🔍 Search by name or email..." oninput="filterUsers()" style="max-width:280px;"/>
+          <select id="role-filter" onchange="filterUsers()" style="width:140px;">
+            <option value="">All Roles</option>
+            <option value="patient">Patient</option>
+            <option value="doctor">Doctor</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Add User</button>
+        </div>
+
+        <div class="card" style="padding:0; overflow:hidden;">
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Role</th>
+                  <th>Phone</th>
+                  <th>Joined</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody">
+                <tr><td colspan="6"><div class="loading"><div class="spinner"></div></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Assign Tab -->
+      <div class="tab-content" id="tab-assign">
+        <div class="card">
+          <div class="card-header"><div class="card-title">🔗 Assign Doctor to Patient</div></div>
+          <div class="form-grid" style="max-width:500px;">
+            <div class="form-group">
+              <label>Select Patient</label>
+              <select id="assign-patient">
+                <option value="">-- Select Patient --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Select Doctor</label>
+              <select id="assign-doctor">
+                <option value="">-- Select Doctor --</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:16px;" onclick="assignDoctor()">Assign Doctor →</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">📋 Current Assignments</div></div>
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Patient</th><th>Assigned Doctor</th><th>Blood Group</th><th>Action</th></tr></thead>
+              <tbody id="assignments-tbody">
+                <tr><td colspan="4"><div class="loading"><div class="spinner"></div></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- System Tab -->
+      <div class="tab-content" id="tab-system">
+        <div class="card">
+          <div class="card-header"><div class="card-title">⚙️ System Information</div></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; font-size:14px;">
+            <div style="background:var(--bg3); border-radius:10px; padding:16px;">
+              <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Backend</div>
+              <div style="color:var(--success); font-weight:600;" id="api-status">Checking...</div>
+              <div style="color:var(--text3); font-size:12px; margin-top:4px;">http://localhost:5000/api</div>
+            </div>
+            <div style="background:var(--bg3); border-radius:10px; padding:16px;">
+              <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Database</div>
+              <div style="color:var(--success); font-weight:600;" id="db-status">MongoDB</div>
+              <div style="color:var(--text3); font-size:12px; margin-top:4px;">localhost:27017/healthmonitor</div>
+            </div>
+            <div style="background:var(--bg3); border-radius:10px; padding:16px;">
+              <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">SMS Alerts</div>
+              <div style="color:var(--warning); font-weight:600;">Twilio (Configure in .env)</div>
+              <div style="color:var(--text3); font-size:12px; margin-top:4px;">Set TWILIO_* vars to enable</div>
+            </div>
+            <div style="background:var(--bg3); border-radius:10px; padding:16px;">
+              <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">JWT Auth</div>
+              <div style="color:var(--success); font-weight:600;">Active</div>
+              <div style="color:var(--text3); font-size:12px; margin-top:4px;">7 day token expiry</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">🌡️ Alert Thresholds</div></div>
+          <div style="font-size:13px; color:var(--text2); line-height:2.4;">
+            ${[
+              ['Heart Rate High', '> 100 bpm (warning), > 120 bpm (critical)'],
+              ['Heart Rate Low', '< 50 bpm (warning), < 40 bpm (critical)'],
+              ['Blood Pressure', '≥ 140/90 (high), ≥ 180/120 (critical)'],
+              ['Blood Glucose', '> 180 mg/dL (high), > 300 (critical), < 70 (low), < 54 (critical)'],
+              ['SpO2', '< 95% (low), < 90% (critical)'],
+              ['Temperature', '> 38.5°C (elevated), > 40°C (high), < 35°C (low)'],
+            ].map(([k,v]) => `<div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding:4px 0;"><span style="color:var(--text3);">${k}</span><span style="color:var(--text);">${v}</span></div>`).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">🚀 Quick Setup Guide</div></div>
+          <div style="font-family:monospace; font-size:13px; background:var(--bg3); border-radius:10px; padding:20px; line-height:2.2; color:var(--text2);">
+            <div style="color:var(--text3);"># 1. Install dependencies</div>
+            <div>cd backend && npm install</div>
+            <div style="color:var(--text3); margin-top:8px;"># 2. Start MongoDB</div>
+            <div>mongod --dbpath /data/db</div>
+            <div style="color:var(--text3); margin-top:8px;"># 3. Start server</div>
+            <div>npm run dev</div>
+            <div style="color:var(--text3); margin-top:8px;"># 4. Open browser</div>
+            <div>http://localhost:5000</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal-box">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title" id="modal-title">Edit User</div>
+        <button class="btn-icon" onclick="closeModal('edit-modal')">✕</button>
+      </div>
+      <div class="form-grid">
+        <input type="hidden" id="edit-id"/>
+        <div class="form-group"><label>Full Name</label><input type="text" id="edit-name"/></div>
+        <div class="form-group"><label>Email</label><input type="email" id="edit-email"/></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="edit-phone"/></div>
+        <div class="form-group"><label>Role</label>
+          <select id="edit-role">
+            <option value="patient">Patient</option>
+            <option value="doctor">Doctor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Blood Group</label>
+          <select id="edit-blood">
+            <option value="">--</option>
+            <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+            <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Status</label>
+          <select id="edit-active">
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Specialization (Doctor)</label><input type="text" id="edit-spec"/></div>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button class="btn btn-primary" onclick="saveUser()">Save Changes</button>
+        <button class="btn btn-secondary" onclick="closeModal('edit-modal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script>
+// 1. Auth Guard - Check permissions immediately
+const user = requireAuth(['admin']);
+
+// Global variable to store users for filtering
+let allUsers = [];
+
+// 2. Initialize UI if authorized
+if (user) {
+    renderSidebar('admin');
+    // Initial data load
+    document.addEventListener('DOMContentLoaded', () => {
+        loadUsers();
+    });
+}
+
+// --- GLOBALLY ACCESSIBLE FUNCTIONS ---
+// These must be outside the 'if' block to work with 'onclick' attributes
+
+async function loadUsers() {
+    const data = await apiFetch('/doctor/admin/users');
+    if (!data || !data.success) return;
+    allUsers = data.users;
+    renderUsers(allUsers);
+    updateStats(allUsers);
+    populateAssignDropdowns(allUsers);
+    loadAssignments(allUsers);
+}
+
+function updateStats(users) {
+    document.getElementById('s-total').textContent = users.length;
+    document.getElementById('s-patients').textContent = users.filter(u => u.role === 'patient').length;
+    document.getElementById('s-doctors').textContent = users.filter(u => u.role === 'doctor').length;
+    document.getElementById('s-admins').textContent = users.filter(u => u.role === 'admin').length;
+}
+
+function renderUsers(users) {
+    const tbody = document.getElementById('users-tbody');
+    if (!users || !users.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>No users found.</p></div></td></tr>';
+        return;
+    }
+    tbody.innerHTML = users.map(u => `
+      <tr class="${!u.isActive ? 'inactive' : ''}">
+        <td>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--primary),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#000;">${u.name.charAt(0)}</div>
+            <div>
+              <div style="font-size:13px; font-weight:500; color:var(--text);">${u.name}</div>
+              <div style="font-size:11px; color:var(--text3);">${u.email}</div>
+            </div>
+          </div>
+        </td>
+        <td><span class="role-badge role-${u.role}">${u.role}</span></td>
+        <td style="font-size:13px;">${u.phone || '--'}</td>
+        <td style="font-size:12px; color:var(--text3);">${formatDate(u.createdAt)}</td>
+        <td><span class="badge ${u.isActive ? 'badge-normal' : 'badge-alert'}">${u.isActive ? 'Active' : 'Inactive'}</span></td>
+        <td>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-secondary btn-sm" onclick="openEditModal('${u._id}')">✏️ Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteUser('${u._id}', '${u.name}')">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+}
+
+function filterUsers() {
+    const q = document.getElementById('user-search').value.toLowerCase();
+    const role = document.getElementById('role-filter').value;
+    renderUsers(allUsers.filter(u =>
+        (u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)) &&
+        (!role || u.role === role)
+    ));
+}
+
+function openEditModal(id) {
+    const u = allUsers.find(userItem => userItem._id === id);
+    if (!u) return;
+    document.getElementById('edit-id').value = u._id;
+    document.getElementById('edit-name').value = u.name;
+    document.getElementById('edit-email').value = u.email;
+    document.getElementById('edit-phone').value = u.phone || '';
+    document.getElementById('edit-role').value = u.role;
+    document.getElementById('edit-blood').value = u.bloodGroup || '';
+    document.getElementById('edit-active').value = String(u.isActive);
+    document.getElementById('edit-spec').value = u.specialization || '';
+    document.getElementById('modal-title').textContent = `Edit — ${u.name}`;
+    document.getElementById('edit-modal').style.display = 'block';
+}
+
+function openCreateModal() {
+    ['edit-id','edit-name','edit-email','edit-phone','edit-spec'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('edit-role').value = 'patient';
+    document.getElementById('edit-blood').value = '';
+    document.getElementById('edit-active').value = 'true';
+    document.getElementById('modal-title').textContent = 'Add New User';
+    document.getElementById('edit-modal').style.display = 'block';
+}
+
+async function saveUser() {
+    const id = document.getElementById('edit-id').value.trim();
+    const name = document.getElementById('edit-name').value.trim();
+    const email = document.getElementById('edit-email').value.trim();
+    
+    if (!name || !email) {
+        showToast('Name and email are required!', 'error');
+        return;
+    }
+
+    const payload = {
+        name,
+        email,
+        phone: document.getElementById('edit-phone').value.trim(),
+        role: document.getElementById('edit-role').value,
+        bloodGroup: document.getElementById('edit-blood').value,
+        isActive: document.getElementById('edit-active').value === 'true',
+        specialization: document.getElementById('edit-spec').value.trim()
+    };
+
+    let data;
+    try {
+        if (id) {
+            // Update
+            data = await apiFetch('/doctor/admin/user/' + id, { 
+                method: 'PUT', 
+                body: JSON.stringify(payload) 
+            });
+        } else {
+            // Create
+            payload.password = 'demo123';
+            data = await apiFetch('/auth/register', { 
+                method: 'POST', 
+                body: JSON.stringify(payload) 
+            });
+        }
+
+        if (data && data.success) {
+            showToast(id ? 'User updated!' : 'User created!', 'success');
+            closeModal('edit-modal');
+            loadUsers(); // Refresh list
+        } else {
+            showToast(data?.message || 'Save failed', 'error');
+        }
+    } catch (err) {
+        console.error('Save error:', err);
+        showToast('Server error during save', 'error');
+    }
+}
+
+async function deleteUser(id, name) {
+    if (!confirm(`Delete user "${name}"?`)) return;
+    const data = await apiFetch(`/doctor/admin/user/${id}`, { method: 'DELETE' });
+    if (data?.success) {
+        showToast(`${name} deleted.`, 'success');
+        loadUsers();
+    } else {
+        showToast('Delete failed', 'error');
+    }
+}
+
+function populateAssignDropdowns(users) {
+    const patients = users.filter(u => u.role === 'patient');
+    const doctors = users.filter(u => u.role === 'doctor');
+    
+    const pSelect = document.getElementById('assign-patient');
+    const dSelect = document.getElementById('assign-doctor');
+    
+    if(pSelect) pSelect.innerHTML = '<option value="">-- Select Patient --</option>' + 
+        patients.map(p => `<option value="${p._id}">${p.name}</option>`).join('');
+    
+    if(dSelect) dSelect.innerHTML = '<option value="">-- Select Doctor --</option>' + 
+        doctors.map(d => `<option value="${d._id}">Dr. ${d.name}</option>`).join('');
+}
+
+function loadAssignments(users) {
+    const patients = users.filter(u => u.role === 'patient');
+    const tbody = document.getElementById('assignments-tbody');
+    if(!tbody) return;
+    tbody.innerHTML = patients.map(p => `
+      <tr>
+        <td><strong>${p.name}</strong></td>
+        <td>${p.assignedDoctor ? `Dr. ${p.assignedDoctor.name}` : 'Not assigned'}</td>
+        <td>${p.bloodGroup || '--'}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="quickAssign('${p._id}')">🔗 Assign</button></td>
+      </tr>
+    `).join('');
+}
+
+async function assignDoctor() {
+    const patientId = document.getElementById('assign-patient').value;
+    const doctorId = document.getElementById('assign-doctor').value;
+    if (!patientId || !doctorId) { showToast('Select both', 'error'); return; }
+    
+    const data = await apiFetch(`/doctor/assign/${patientId}`, { 
+        method: 'PUT', 
+        body: JSON.stringify({ doctorId }) 
+    });
+    
+    if (data?.success) { 
+        showToast('Assigned!', 'success'); 
+        loadUsers(); 
+    }
+}
+
+function quickAssign(id) { 
+    switchTab('assign'); 
+    document.getElementById('assign-patient').value = id; 
+}
+
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function switchTab(tab) {
+    const tabs = ['users', 'assign', 'system'];
+    tabs.forEach((t, i) => {
+        const tabHeader = document.querySelectorAll('.tab')[i];
+        const tabBody = document.getElementById(`tab-${t}`);
+        if(tabHeader) tabHeader.classList.toggle('active', t === tab);
+        if(tabBody) tabBody.classList.toggle('active', t === tab);
+    });
+}
+</script>
+</body>
+</html>

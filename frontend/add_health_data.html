@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Add Health Data — HealthMonitor</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .section-divider { font-family: var(--font-head); font-size: 13px; font-weight: 600; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 14px; display: flex; align-items: center; gap: 10px; }
+    .section-divider::after { content:''; flex:1; height:1px; background: var(--border); }
+    .range-info { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); margin-top: 4px; }
+    .input-with-unit { position: relative; }
+    .input-with-unit input { padding-right: 50px; }
+    .unit-label { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text3); pointer-events: none; }
+    .vital-preview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      padding: 16px;
+      background: var(--bg3);
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    .preview-item { text-align: center; }
+    .preview-val { font-family: var(--font-head); font-size: 20px; font-weight: 700; }
+    .preview-label { font-size: 11px; color: var(--text3); }
+  </style>
+</head>
+<body>
+<div class="app-wrapper">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="btn-icon" id="menu-toggle">☰</button>
+        <div class="topbar-title">Add Health Data</div>
+      </div>
+      <div class="topbar-actions">
+        <a href="patient_dashboard.html" class="btn btn-secondary btn-sm">← Back</a>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div style="max-width: 800px; margin: 0 auto;">
+        <div id="form-success" class="alert alert-success" style="display:none;">
+          ✅ Health data saved successfully! <a href="health_history.html" style="color:var(--success); font-weight:600;">View history →</a>
+        </div>
+        <div id="form-alert" class="alert alert-danger" style="display:none;"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">❤️ Cardiovascular</div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Heart Rate</label>
+              <div class="input-with-unit">
+                <input type="number" id="heartRate" placeholder="72" min="20" max="250" oninput="updatePreview()"/>
+                <span class="unit-label">bpm</span>
+              </div>
+              <div class="range-info"><span>Normal: 60–100 bpm</span><span id="hr-status"></span></div>
+            </div>
+            <div class="form-group">
+              <label>Systolic BP</label>
+              <div class="input-with-unit">
+                <input type="number" id="systolic" placeholder="120" min="50" max="300" oninput="updatePreview()"/>
+                <span class="unit-label">mmHg</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Diastolic BP</label>
+              <div class="input-with-unit">
+                <input type="number" id="diastolic" placeholder="80" min="30" max="200" oninput="updatePreview()"/>
+                <span class="unit-label">mmHg</span>
+              </div>
+              <div class="range-info"><span>Normal: &lt;120/80 mmHg</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🍬 Metabolic & Respiratory</div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Blood Glucose</label>
+              <div class="input-with-unit">
+                <input type="number" id="glucose" placeholder="100" min="20" max="600" oninput="updatePreview()"/>
+                <span class="unit-label">mg/dL</span>
+              </div>
+              <div class="range-info"><span>Normal fasting: 70–99 mg/dL</span></div>
+            </div>
+            <div class="form-group">
+              <label>Glucose Type</label>
+              <select id="glucoseType">
+                <option value="fasting">Fasting</option>
+                <option value="postprandial">Post-meal</option>
+                <option value="random">Random</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Oxygen Saturation (SpO2)</label>
+              <div class="input-with-unit">
+                <input type="number" id="spo2" placeholder="98" min="50" max="100" oninput="updatePreview()"/>
+                <span class="unit-label">%</span>
+              </div>
+              <div class="range-info"><span>Normal: 95–100%</span></div>
+            </div>
+            <div class="form-group">
+              <label>Respiratory Rate</label>
+              <div class="input-with-unit">
+                <input type="number" id="respRate" placeholder="16" min="5" max="60"/>
+                <span class="unit-label">/min</span>
+              </div>
+              <div class="range-info"><span>Normal: 12–20 /min</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🌡️ Physical Measurements</div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Body Temperature</label>
+              <div class="input-with-unit">
+                <input type="number" id="temp" placeholder="37.0" min="30" max="45" step="0.1" oninput="updatePreview()"/>
+                <span class="unit-label">°C</span>
+              </div>
+              <div class="range-info"><span>Normal: 36.1–37.2°C</span></div>
+            </div>
+            <div class="form-group">
+              <label>Weight</label>
+              <div class="input-with-unit">
+                <input type="number" id="weight" placeholder="65" min="10" max="300" step="0.1"/>
+                <span class="unit-label">kg</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📝 Symptoms & Notes</div>
+          </div>
+          <div class="form-group" style="margin-bottom:16px;">
+            <label>Symptoms (select all that apply)</label>
+            <div id="symptom-tags" style="display:flex; flex-wrap:wrap; gap:8px; padding:12px; background:var(--bg3); border-radius:8px; border:1px solid var(--border);">
+              ${['Headache','Dizziness','Chest Pain','Shortness of Breath','Fatigue','Nausea','Palpitations','Swelling','Back Pain','Blurred Vision'].map(s =>
+                `<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding:4px 10px;background:var(--card2);border-radius:20px;border:1px solid var(--border);color:var(--text2);">
+                  <input type="checkbox" value="${s}" style="width:auto;border:none;background:none;padding:0;accent-color:var(--primary);"> ${s}
+                </label>`
+              ).join('')}
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Additional Notes</label>
+            <textarea id="notes" rows="3" placeholder="Any additional observations, medications taken, activity level..."></textarea>
+          </div>
+        </div>
+
+        <!-- Live Preview -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">👁️ Reading Preview</div></div>
+          <div class="vital-preview" id="vital-preview">
+            <div class="preview-item"><div class="preview-val" id="prev-hr" style="color:var(--primary)">--</div><div class="preview-label">Heart Rate</div></div>
+            <div class="preview-item"><div class="preview-val" id="prev-bp" style="color:var(--danger)">--</div><div class="preview-label">Blood Pressure</div></div>
+            <div class="preview-item"><div class="preview-val" id="prev-glucose" style="color:var(--warning)">--</div><div class="preview-label">Glucose</div></div>
+            <div class="preview-item"><div class="preview-val" id="prev-spo2" style="color:var(--success)">--</div><div class="preview-label">SpO2</div></div>
+            <div class="preview-item"><div class="preview-val" id="prev-temp" style="color:var(--accent2)">--</div><div class="preview-label">Temp</div></div>
+          </div>
+
+          <div style="display:flex; gap:12px;">
+            <button class="btn btn-primary" style="flex:1;" id="submit-btn" onclick="submitHealthData()">💾 Save Health Data</button>
+            <button class="btn btn-secondary" onclick="clearForm()">🗑️ Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script>
+// 1. Auth Guard - Check permissions immediately
+const user = requireAuth(['patient', 'doctor', 'admin']);
+
+// 2. Initialize UI if authorized
+if (user) {
+    renderSidebar('add-data');
+}
+
+// --- GLOBALLY ACCESSIBLE FUNCTIONS ---
+// Move these OUTSIDE the if(user) block so the buttons can find them!
+
+function updatePreview() {
+    const hr = document.getElementById('heartRate').value;
+    const sys = document.getElementById('systolic').value;
+    const dia = document.getElementById('diastolic').value;
+    const glucose = document.getElementById('glucose').value;
+    const spo2 = document.getElementById('spo2').value;
+    const temp = document.getElementById('temp').value;
+
+    document.getElementById('prev-hr').textContent = hr ? `${hr} bpm` : '--';
+    document.getElementById('prev-bp').textContent = (sys && dia) ? `${sys}/${dia}` : '--';
+    document.getElementById('prev-glucose').textContent = glucose ? `${glucose} mg/dL` : '--';
+    document.getElementById('prev-spo2').textContent = spo2 ? `${spo2}%` : '--';
+    document.getElementById('prev-temp').textContent = temp ? `${temp}°C` : '--';
+
+    if (hr) {
+        const hrEl = document.getElementById('hr-status');
+        if (hr > 100) hrEl.innerHTML = '<span style="color:var(--warning)">⚠️ High</span>';
+        else if (hr < 60) hrEl.innerHTML = '<span style="color:var(--warning)">⚠️ Low</span>';
+        else hrEl.innerHTML = '<span style="color:var(--success)">✓ Normal</span>';
+    }
+}
+
+function clearForm() {
+    ['heartRate','systolic','diastolic','glucose','spo2','respRate','temp','weight','notes'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    document.querySelectorAll('#symptom-tags input[type="checkbox"]').forEach(cb => cb.checked = false);
+    updatePreview();
+}
+
+async function submitHealthData() {
+    const btn = document.getElementById('submit-btn');
+    const errEl = document.getElementById('form-alert');
+    const sucEl = document.getElementById('form-success');
+    
+    // Reset displays
+    errEl.style.display = 'none';
+    sucEl.style.display = 'none';
+
+    const heartRate = document.getElementById('heartRate').value;
+    const systolic = document.getElementById('systolic').value;
+    const diastolic = document.getElementById('diastolic').value;
+    const glucose = document.getElementById('glucose').value;
+    const spo2 = document.getElementById('spo2').value;
+    const respRate = document.getElementById('respRate').value;
+    const temp = document.getElementById('temp').value;
+    const weight = document.getElementById('weight').value;
+    const notes = document.getElementById('notes').value;
+    const symptoms = [...document.querySelectorAll('#symptom-tags input:checked')].map(cb => cb.value);
+
+    // Validation
+    if (!heartRate && !systolic && !glucose && !spo2 && !temp) {
+        errEl.textContent = 'Please enter at least one vital reading.';
+        errEl.style.display = 'flex';
+        return;
+    }
+
+    const payload = { notes, symptoms, weight: weight || undefined };
+    if (heartRate) payload.heartRate = { value: Number(heartRate) };
+    if (systolic && diastolic) payload.bloodPressure = { systolic: Number(systolic), diastolic: Number(diastolic) };
+    if (glucose) payload.bloodGlucose = { value: Number(glucose), measurementType: document.getElementById('glucoseType').value };
+    if (spo2) payload.oxygenSaturation = { value: Number(spo2) };
+    if (respRate) payload.respiratoryRate = { value: Number(respRate) };
+    if (temp) payload.temperature = { value: Number(temp) };
+
+    btn.textContent = '💾 Saving...'; 
+    btn.disabled = true;
+
+    try {
+        const data = await apiFetch('/patient/health-data', { method: 'POST', body: JSON.stringify(payload) });
+        btn.textContent = '💾 Save Health Data'; 
+        btn.disabled = false;
+
+        if (!data || !data.success) {
+            errEl.textContent = data?.message || 'Failed to save data.';
+            errEl.style.display = 'flex';
+            return;
+        }
+
+        sucEl.style.display = 'flex';
+        
+        // This triggers the Toast if an alert was generated on the backend
+        if (data.data.hasAlert) {
+            showToast(`⚠️ Alert: ${data.data.alertDetails.join(', ')}`, 'error', 6000);
+        } else {
+            showToast('Health data saved!', 'success');
+        }
+        
+        clearForm();
+        window.scrollTo(0, 0);
+
+    } catch (err) {
+        btn.textContent = '💾 Save Health Data';
+        btn.disabled = false;
+        console.error('Submit Error:', err);
+        showToast('Server error. Check terminal.', 'error');
+    }
+}
+</script>
+</body>
+</html>
