@@ -9,9 +9,9 @@ process.env.MONGO_URI = 'mongodb://localhost:27017/healthmonitor';
 process.env.PORT = 5000;
 process.env.JWT_SECRET = 'some_random_secret_here';
 process.env.JWT_EXPIRE = '7d';
-process.env.TWILIO_ACCOUNT_SID = 'AC106835694c1fbd74e15d043af1a77c01'; // Your SID
-process.env.TWILIO_AUTH_TOKEN = '3119cbf6c8fd89c31f942a950bf2a804';         // Your Token
-process.env.TWILIO_PHONE_NUMBER = '+12602613163';                     // Your Twilio Number
+process.env.TWILIO_ACCOUNT_SID = 'YOUR_TWILIO_SID'; // Your SID
+process.env.TWILIO_AUTH_TOKEN = 'YOUR_TWILIO_TOKEN';         // Your Token
+process.env.TWILIO_PHONE_NUMBER = 'YOUR_PHONE_NUMBER';                     // Your Twilio Number
 
 // --- 🕵️‍♂️ IMMEDIATE DEBUG CHECK ---
 console.log("--- 🕵️‍♂️ ENV CHECK 🕵️‍♂️ ---");
